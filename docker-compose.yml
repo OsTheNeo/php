@@ -1,0 +1,59 @@
+version: '3'
+services:
+  db:
+    image: postgres:latest
+    ports:
+      - 5433:5432
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: orders
+      PGDATA: /pgdata
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 500M
+    volumes:
+      - pg-data:/pgdata
+  promotion-assignment:
+    image: promotion-assignment-senior-php:latest
+#    command: php artisan migrate && php artisan serve --host=0.0.0.0 --port=8000
+    build:
+      dockerfile: ./Dockerfile
+      context: ./laravel_backend
+    ports:
+      - 8080:8000
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_DATABASE=orders
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=postgres
+    volumes:
+      - ./laravel_backend:/var/www
+    depends_on:
+      - db
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 500M
+  jmeter:
+    image: justb4/jmeter
+    command: -n -t /opt/senior_promotion_project_test_plan.jmx -e -l /tmp/log/test_plan_results.csv -j ordersrun_'yyyyMMddHHmmss'.log -o /tmp/log
+    depends_on:
+      - promotion-assignment
+    volumes:
+      - ./jmeter/senior_promotion_project_test_plan.jmx:/opt/senior_promotion_project_test_plan.jmx
+      - ./jmeter/date_pairs.csv:/opt/date_pairs.csv
+      - ./jmeter/log:/tmp/log
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 500M
+
+volumes:
+  pg-data:
+
